@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "voice": "tsx scripts/check-voice.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

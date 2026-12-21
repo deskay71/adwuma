@@ -14,7 +14,7 @@ Built for Ghana: remote roles worldwide, on-site roles in Accra, Kumasi, Tema an
 | **1. CV in** | Upload a PDF/DOCX or paste the text. Adwuma extracts your name, headline, skills, years of experience, achievements and education. |
 | **2. You say what you want** | Remote, on-site in Ghana, or hybrid — plus the roles and keywords you care about, your portfolio link and location. |
 | **3. Agent searches** | Live job boards (Remotive, RemoteOK, optional JSearch for on-site Ghana) plus a built-in sample board, scored against your CV. |
-| **4. Human emails** | Every application is written from the company's own words and your real results. No templates, no "I hope this email finds you well". |
+| **4. Human emails** | Every application is a short story: the problem the role exists to solve, then a scenario from your past that solves it. No templates, no "I hope this email finds you well". |
 | **5. Apply** | Open a pre-filled Gmail compose, or connect a Google app password and let Adwuma send directly with your CV attached. |
 | **6. Track** | Dashboard shows applications, replies, interviews, offers and anything due for a follow-up. |
 
@@ -104,6 +104,33 @@ Everything below lives on the **Settings** page:
 
 ---
 
+## How the emails read
+
+Every application follows one shape: **problem, scenario, offer**.
+
+1. **The problem** — taken from the company's own posting, not a template. The composer
+   finds the sentence that says what the hire is there to do and turns it into the
+   obstacle: *"someone needs to own the merchant dashboard used by 400,000+ businesses."*
+2. **The scenario** — the CV achievement that overlaps that problem the most, told as a
+   past scene: *"At my last job I led the rebuild of the merchant dashboard used by
+   120,000 businesses, cutting load time by 43%."* When nothing in the CV matches, the
+   composer says so and offers a capability scenario instead of overclaiming.
+3. **The offer** — one bridge sentence that lands the story on the company, then a short
+   call to action.
+
+Two rules are enforced in code and checked by `npm run voice` across 120 generated
+emails:
+
+- **No em dashes or en dashes.** Commas and full stops only.
+- **No generic filler.** A blocklist covers *passionate, dynamic, results-driven,
+  hard-working, self-starter, leverage, utilize, synergy, world-class, cutting-edge,
+  fast-paced, mission-driven, renowned, leading, perfect fit, ideal candidate, proven
+  track record, move the needle, excited to, I believe, I think, just, really, very,
+  actually, opportunity* and more, with concrete replacements where one exists
+  (*leverage* becomes *use*, *move the needle* becomes *change the numbers*).
+
+Follow-ups do not re-tell the story. They recall it in one line and ask.
+
 ## How the agent works
 
 `POST /api/agent/run`:
@@ -150,4 +177,5 @@ npm run dev       # start the dev server
 npm run build     # production build
 npm run typecheck # tsc --noEmit
 npm run smoke     # exercise the CV analyser, matcher and email composer offline
+npm run voice     # sweep 120 emails for banned filler and em dashes
 ```
