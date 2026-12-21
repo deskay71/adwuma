@@ -203,7 +203,23 @@ export default function JobsPage() {
 
       {errors.length > 0 && (
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-          Some sources could not be reached: {errors.slice(0, 3).join(" · ")}
+          <span className="font-semibold">Some sources could not be reached.</span>
+          <ul className="mt-1.5 space-y-1">
+            {errors.slice(0, 3).map((message) => (
+              <li key={message} className="break-words">
+                {message}
+              </li>
+            ))}
+          </ul>
+          {errors.some((message) => message.startsWith("JSearch")) && (
+            <p className="mt-2">
+              JSearch needs its own key. Open{" "}
+              <a href="/settings" className="font-semibold underline">
+                Settings
+              </a>{" "}
+              and use Test JSearch connection to see the exact reason.
+            </p>
+          )}
         </div>
       )}
 
