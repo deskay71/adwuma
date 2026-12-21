@@ -23,6 +23,16 @@ export async function GET(request: NextRequest) {
     if (!error) return NextResponse.redirect(safeRedirect(origin, next));
   }
 
+  // Older magic-link format: ?token=...&type=magiclink
+  const legacyToken = searchParams.get("token");
+  if (legacyToken) {
+    const { error } = await supabase.auth.verifyOtp({
+      type: (type as any) ?? "magiclink",
+      token: legacyToken,
+    });
+    if (!error) return NextResponse.redirect(safeRedirect(origin, next));
+  }
+
   return NextResponse.redirect(`${origin}/login?error=auth`);
 }
 
