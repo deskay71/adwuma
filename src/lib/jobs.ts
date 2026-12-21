@@ -93,51 +93,115 @@ async function searchRemoteOk(options: JobSearchOptions): Promise<RawJob[]> {
     });
 }
 
+const JSEARCH_EMPLOYMENT: Record<string, string> = {
+  full_time: "Full-time",
+  fulltime: "Full-time",
+  part_time: "Part-time",
+  parttime: "Part-time",
+  contract: "Contract",
+  contractor: "Contract",
+  contract_based: "Contract",
+  internship: "Internship",
+  temporary: "Temporary",
+  permanent: "Permanent",
+  casual: "Casual",
+  freelance: "Freelance",
+  self_employed: "Self-employed",
+  apprentice: "Apprenticeship",
+  volunteer: "Volunteer",
+  other: "Other",
+};
+
+/** JSearch returns "FULL_TIME" and friends; turn them into readable labels. */
+function employmentLabel(raw: unknown): string | undefined {
+  const value = String(raw ?? "").trim();
+  if (!value) return undefined;
+  return JSEARCH_EMPLOYMENT[value.toLowerCase()] ?? value;
+}
+
+/** job_required_skills arrives as a list, or as an object wrapping one. */
+function stringList(raw: unknown): string[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (raw && typeof raw === "object") {
+    const inner = (raw as { skills?: unknown }).skills;
+    if (Array.isArray(inner)) list = inner;
+  }
+  return list.map((v) => String(v).trim()).filter(Boolean);
+}
+
+/** JSearch gives posted dates as ISO strings or epoch seconds. */
+function postedDate(raw: unknown): string | undefined {
+  if (raw === null || raw === undefined || raw === "") return undefined;
+  if (typeof raw === "number") {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    const date = new Date(ms);
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  }
+  const value = String(raw).trim();
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+
+/** Map one JSearch v2 result onto our job shape. Exported for testing. */
+export function parseJSearchJob(j: any): RawJob {
+  const tags = stringList(j?.job_required_skills);
+  const rawCountry = String(j?.job_country ?? "").trim();
+  const country = /^[a-z]{2}$/i.test(rawCountry) ? rawCountry.toUpperCase() : rawCountry;
+  const city = stripHtml(String(j?.job_city ?? "")).trim();
+  return {
+    externalId: `jsearch:${j?.job_id ?? `${j?.employer_name}-${j?.job_title}`}`,
+    source: "jsearch",
+    title: stripHtml(String(j?.job_title ?? "")).trim(),
+    company: stripHtml(String(j?.employer_name ?? "Unknown")).trim(),
+    companyUrl: j?.employer_website ?? undefined,
+    location: city ? `${city}, ${country}` : country || undefined,
+    country: country || undefined,
+    remote:
+      !!j?.job_is_remote ||
+      /remote|anywhere|worldwide/i.test(`${j?.job_title ?? ""} ${j?.job_description ?? ""}`),
+    employmentType: employmentLabel(j?.job_employment_type),
+    url: j?.job_apply_link ?? j?.job_google_link ?? "",
+    description: truncate(stripHtml(String(j?.job_description ?? "")), 4000),
+    salary: j?.job_salary ?? undefined,
+    tags,
+    postedAt: postedDate(j?.job_posted_at_datetime_utc ?? j?.job_posted_at),
+  };
+}
+
 async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
   const key = options.rapidApiKey;
   if (!key) return [];
   const query = options.keywords.slice(0, 3).join(" ") || "jobs";
-  const params = new URLSearchParams({
-    query,
-    page: "1",
-    num_pages: "1",
-    country: options.jobType === "onsite" ? "gh" : "us",
-    date_posted: "month",
-  });
-  const res = await fetch(`https://jsearch.p.rapidapi.com/search?${params.toString()}`, {
-    headers: {
-      "X-RapidAPI-Key": key,
-      "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
-    },
-    signal: options.signal,
-    next: { revalidate: 3600 },
-  });
-  if (!res.ok) throw new Error(`JSearch responded ${res.status}`);
-  const data = await res.json();
-  const jobs = Array.isArray(data?.data) ? data.data : [];
-  return jobs.map((j: any): RawJob => {
-    const tags: string[] = Array.isArray(j.job_required_skills) ? j.job_required_skills.map(String) : [];
-    const country = String(j.job_country ?? "").trim();
-    const isRemote =
-      !!j.job_is_remote ||
-      /remote|anywhere|worldwide/i.test(`${j.job_title ?? ""} ${j.job_description ?? ""}`);
-    return {
-      externalId: `jsearch:${j.job_id ?? `${j.employer_name}-${j.job_title}`}`,
-      source: "jsearch",
-      title: stripHtml(String(j.job_title ?? "")).trim(),
-      company: stripHtml(String(j.employer_name ?? "Unknown")).trim(),
-      companyUrl: j.employer_website ?? undefined,
-      location: j.job_city ? `${j.job_city}, ${country}` : country || undefined,
-      country: country || undefined,
-      remote: isRemote || options.jobType === "remote",
-      employmentType: j.job_employment_type ?? undefined,
-      url: j.job_apply_link ?? j.job_google_link ?? "",
-      description: truncate(stripHtml(String(j.job_description ?? "")), 4000),
-      salary: j.job_salary ?? undefined,
-      tags,
-      postedAt: j.job_posted_at_datetime_utc ?? undefined,
-    };
-  });
+  const country = options.jobType === "onsite" ? "gh" : "us";
+
+  const request = async (datePosted: string) => {
+    const params = new URLSearchParams({
+      query,
+      page: "1",
+      num_pages: "1",
+      country,
+      date_posted: datePosted,
+    });
+    const res = await fetch(`https://jsearch.p.rapidapi.com/search-v2?${params.toString()}`, {
+      headers: {
+        "X-RapidAPI-Key": key,
+        "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
+      },
+      signal: options.signal,
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) throw new Error(`JSearch responded ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data?.data) ? (data.data as any[]) : [];
+  };
+
+  // Prefer recent postings; widen to the whole board when the window is empty.
+  let jobs = await request("month");
+  if (jobs.length === 0) jobs = await request("all");
+
+  return jobs.map(parseJSearchJob);
 }
 
 /* ------------------------------------------------------------------ */
