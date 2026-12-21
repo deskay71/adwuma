@@ -24,7 +24,7 @@ Built for Ghana: remote roles worldwide, on-site roles in Accra, Kumasi, Tema an
 
 - **Next.js 15** (App Router, React 19, TypeScript)
 - **Tailwind CSS v4**
-- **Supabase** — auth (magic link), Postgres, private Storage bucket for CVs
+- **Supabase** — auth (Google OAuth, magic link as fallback), Postgres, private Storage bucket for CVs
 - **nodemailer** — direct sending over Gmail SMTP (optional)
 - **unpdf + mammoth** — PDF and DOCX text extraction
 - **Vercel** — hosting
@@ -53,10 +53,33 @@ The migration creates `profiles`, `settings`, `jobs`, `applications`, `events`, 
 
 ### 2. Configure auth
 
+Sign-in is **Google OAuth** by default. Supabase's built-in email limit is
+**2 emails per hour**, so the magic-link flow is kept only as a fallback for
+forgotten access.
+
+**A. Enable Google sign-in**
+
+1. In Google Cloud Console, create a project and an **OAuth consent screen**
+   (External, with your email as a test user while it is unverified).
+2. **Credentials → Create credentials → OAuth client ID → Web application**.
+3. Add this authorised redirect URI:
+
+   ```
+   https://<your-project-ref>.supabase.co/auth/v1/callback
+   ```
+
+4. In Supabase, go to **Authentication → Providers → Google**, enable it, and
+   paste the client ID and secret.
+
+**B. Allow the redirect back to the app**
+
 In **Authentication → URL Configuration** set:
 
 - **Site URL**: `http://localhost:3000` (and later your production URL)
 - **Redirect URLs**: `http://localhost:3000/**`, `https://*.vercel.app/**`
+
+The app sends Supabase to `/api/auth/callback`, which exchanges the code and
+sets the session cookie.
 
 ### 3. Run locally
 
@@ -66,7 +89,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000, sign in with your email, and upload your CV.
+Open http://localhost:3000, continue with Google, and upload your CV.
+
+#### Note on existing accounts
+
+If you signed up earlier with a magic link, signing in with Google using the
+same email address links the Google identity to that existing account, so your
+profile, settings and applications are preserved.
 
 ### 4. Deploy
 
