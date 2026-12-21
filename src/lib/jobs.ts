@@ -170,13 +170,22 @@ export function parseJSearchJob(j: any): RawJob {
   };
 }
 
+/**
+ * JSearch publishes two search endpoints. Plans differ in which one they are
+ * entitled to, so try v2 and fall back to v1 rather than failing outright.
+ */
+const JSEARCH_ENDPOINTS = [
+  "https://jsearch.p.rapidapi.com/search-v2",
+  "https://jsearch.p.rapidapi.com/search",
+];
+
 async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
   const key = options.rapidApiKey;
   if (!key) return [];
   const query = options.keywords.slice(0, 3).join(" ") || "jobs";
   const country = options.jobType === "onsite" ? "gh" : "us";
 
-  const request = async (datePosted: string) => {
+  const request = async (base: string, datePosted: string) => {
     const params = new URLSearchParams({
       query,
       page: "1",
@@ -184,24 +193,39 @@ async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
       country,
       date_posted: datePosted,
     });
-    const res = await fetch(`https://jsearch.p.rapidapi.com/search-v2?${params.toString()}`, {
+    const res = await fetch(`${base}?${params.toString()}`, {
       headers: {
         "X-RapidAPI-Key": key,
         "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
+        "User-Agent": UA["User-Agent"],
       },
       signal: options.signal,
       next: { revalidate: 3600 },
     });
-    if (!res.ok) throw new Error(`JSearch responded ${res.status}`);
+    if (!res.ok) {
+      // RapidAPI explains the reason in the body (bad key, wrong plan, wrong
+      // endpoint), so surface it instead of a bare status code.
+      const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim();
+      const detail = body ? ` ${truncate(body, 180)}` : "";
+      throw new Error(`JSearch responded ${res.status} on ${base.split("/").pop()}${detail}`);
+    }
     const data = await res.json();
     return Array.isArray(data?.data) ? (data.data as any[]) : [];
   };
 
-  // Prefer recent postings; widen to the whole board when the window is empty.
-  let jobs = await request("month");
-  if (jobs.length === 0) jobs = await request("all");
+  let lastError: unknown = null;
+  for (const base of JSEARCH_ENDPOINTS) {
+    try {
+      // Prefer recent postings; widen to the whole board when the window is empty.
+      let jobs = await request(base, "month");
+      if (jobs.length === 0) jobs = await request(base, "all");
+      return jobs.map(parseJSearchJob);
+    } catch (error) {
+      lastError = error;
+    }
+  }
 
-  return jobs.map(parseJSearchJob);
+  throw lastError instanceof Error ? lastError : new Error("JSearch request failed");
 }
 
 /* ------------------------------------------------------------------ */

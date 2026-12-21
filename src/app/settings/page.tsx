@@ -34,6 +34,14 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [testingRapidApi, setTestingRapidApi] = useState(false);
+  const [rapidApiResult, setRapidApiResult] = useState<{
+    ok: boolean;
+    status: number;
+    endpoint: string;
+    jobs: number | null;
+    body: string;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const saveProfile = useCallback(
@@ -77,6 +85,26 @@ export default function SettingsPage() {
     },
     [setSettings]
   );
+
+  const testRapidApi = async () => {
+    setTestingRapidApi(true);
+    setRapidApiResult(null);
+    setError("");
+    try {
+      const data = await api<{
+        ok: boolean;
+        status: number;
+        endpoint: string;
+        jobs: number | null;
+        body: string;
+      }>("/api/settings/test-rapidapi", { method: "POST" });
+      setRapidApiResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setTestingRapidApi(false);
+    }
+  };
 
   const uploadCv = async (file: File) => {
     setBusy(true);
@@ -390,6 +418,7 @@ export default function SettingsPage() {
                 onBlur={(e) => {
                   if (e.target.value && e.target.value !== "••••••••••••") {
                     saveSettings({ rapidapi_key: e.target.value });
+                    setRapidApiResult(null);
                   }
                 }}
               />
@@ -408,6 +437,51 @@ export default function SettingsPage() {
                 }}
               />
             </Field>
+          </div>
+
+          {/* Live check of the stored RapidAPI key. */}
+          <div className="mt-5 rounded-lg border border-line bg-paper-soft p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="outline" onClick={testRapidApi} disabled={testingRapidApi}>
+                {testingRapidApi ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Testing JSearch…
+                  </>
+                ) : (
+                  "Test JSearch connection"
+                )}
+              </Button>
+              <p className="text-xs text-ink-soft">
+                Calls the saved key against JSearch and shows the provider&apos;s own response.
+              </p>
+            </div>
+
+            {rapidApiResult && (
+              <div className="mt-3 space-y-1.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <Badge tone={rapidApiResult.ok ? "green" : "rose"}>
+                    {rapidApiResult.ok ? "Working" : "Failed"}
+                  </Badge>
+                  <span className="font-medium text-ink">
+                    HTTP {rapidApiResult.status}
+                    {rapidApiResult.jobs !== null && ` · ${rapidApiResult.jobs} listings returned`}
+                  </span>
+                </div>
+                {!rapidApiResult.ok && (
+                  <p className="whitespace-pre-wrap break-words rounded border border-line bg-white p-2 font-mono text-[11px] text-ink-soft">
+                    {rapidApiResult.body}
+                  </p>
+                )}
+                {!rapidApiResult.ok && rapidApiResult.status === 403 && (
+                  <p className="text-ink-soft">
+                    A 403 means RapidAPI rejected the key itself. Open{" "}
+                    <span className="font-medium text-ink">rapidapi.com</span>, go to the JSearch
+                    pricing page, and check that your plan is subscribed and the key belongs to it.
+                    Endpoints on an unsubscribed plan return 403, not 404.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-5">
