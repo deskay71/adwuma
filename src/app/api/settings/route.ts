@@ -9,7 +9,14 @@ export async function GET() {
     .select("*")
     .eq("user_id", user!.id)
     .maybeSingle();
-  return json({ settings });
+
+  // Never send secrets to the browser, here or on the way out of a save.
+  const safe = { ...(settings ?? {}) } as Record<string, unknown>;
+  if (safe.gmail_app_password) safe.gmail_app_password = "••••••••••••";
+  if (safe.rapidapi_key) safe.rapidapi_key = "••••••••••••";
+  if (safe.openai_key) safe.openai_key = "••••••••••••";
+
+  return json({ settings: safe });
 }
 
 export async function PUT(req: Request) {
