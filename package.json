@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "smoke": "tsx scripts/smoke.ts",
     "voice": "tsx scripts/check-voice.ts",
-    "jsearch": "tsx scripts/check-jsearch.ts"
+    "jsearch": "tsx scripts/check-jsearch.ts",
+    "sources": "tsx scripts/check-sources.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

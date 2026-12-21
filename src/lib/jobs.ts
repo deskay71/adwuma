@@ -93,6 +93,130 @@ async function searchRemoteOk(options: JobSearchOptions): Promise<RawJob[]> {
     });
 }
 
+/* ------------------------------------------------------------------ */
+/* Himalayas — free remote jobs, no key, no sign-up                    */
+/* ------------------------------------------------------------------ */
+
+export function parseHimalayasJob(j: any, i: number): RawJob {
+  const restrictions: string[] = Array.isArray(j.locationRestrictions)
+    ? j.locationRestrictions.map(String)
+    : [];
+  const salary =
+    j.minSalary != null || j.maxSalary != null
+      ? [
+          String(j.minSalary ?? "?"),
+          String(j.maxSalary ?? "?"),
+          j.currency ? String(j.currency) : "",
+          j.salaryPeriod && j.salaryPeriod !== "annual" ? String(j.salaryPeriod) : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : undefined;
+
+  return {
+    externalId: `himalayas:${j.guid ?? j.id ?? i}`,
+    source: "himalayas",
+    title: String(j.title ?? "").trim(),
+    company: String(j.companyName ?? "Unknown").trim(),
+    location: restrictions.length ? restrictions.join(", ") : "Worldwide",
+    country: restrictions.length ? restrictions.join(", ") : "Worldwide",
+    remote: true,
+    employmentType: j.employmentType ?? undefined,
+    // Himalayas' terms require the applicationLink to be used unchanged.
+    url:
+      j.applicationLink ??
+      (j.guid ? `https://himalayas.app/jobs/${j.guid}` : "https://himalayas.app/"),
+    description: truncate(stripHtml(String(j.description ?? j.excerpt ?? "")), 4000),
+    salary,
+    tags: Array.isArray(j.categories) ? j.categories.map(String) : [],
+    postedAt: j.pubDate ? new Date(Number(j.pubDate) * 1000).toISOString() : undefined,
+  };
+}
+
+async function searchHimalayas(options: JobSearchOptions): Promise<RawJob[]> {
+  const query = options.keywords.slice(0, 3).join(" ") || "remote";
+  const out: RawJob[] = [];
+
+  // Pages hold at most 20. Three pages is enough breadth without spending
+  // the unauthenticated rate limit.
+  for (let page = 1; page <= 3; page++) {
+    const params = new URLSearchParams({ q: query, sort: "recent", page: String(page) });
+    const res = await fetch(`https://himalayas.app/jobs/api/search?${params.toString()}`, {
+      headers: { ...UA, Accept: "application/json" },
+      signal: options.signal,
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) throw new Error(`Himalayas responded ${res.status}`);
+    const data = await res.json();
+    const rows: any[] = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.jobs)
+        ? data.jobs
+        : [];
+    if (rows.length === 0) break;
+    out.push(...rows.map(parseHimalayasJob));
+    if (rows.length < 20) break;
+  }
+
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Jobicy — free remote jobs, no key, no sign-up                       */
+/* ------------------------------------------------------------------ */
+
+export function parseJobicyJob(j: any, i: number): RawJob {
+  const geo = String(j.jobGeo ?? "").trim();
+  const salary =
+    j.salaryMin != null || j.salaryMax != null
+      ? [
+          String(j.salaryMin ?? "?"),
+          String(j.salaryMax ?? "?"),
+          j.salaryCurrency ? String(j.salaryCurrency) : "",
+          j.salaryPeriod ? String(j.salaryPeriod) : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : undefined;
+
+  return {
+    externalId: `jobicy:${j.id ?? i}`,
+    source: "jobicy",
+    title: String(j.jobTitle ?? "").trim(),
+    company: String(j.companyName ?? "Unknown").trim(),
+    location: geo || "Worldwide",
+    country: geo && geo.toLowerCase() !== "anywhere" ? geo : "Worldwide",
+    remote: true,
+    employmentType: Array.isArray(j.jobType) ? j.jobType.join(", ") : j.jobType ?? undefined,
+    url: j.url ?? (j.jobSlug ? `https://jobicy.com/jobs/${j.jobSlug}` : "https://jobicy.com/"),
+    description: truncate(stripHtml(String(j.jobDescription ?? j.jobExcerpt ?? "")), 4000),
+    salary,
+    tags: Array.isArray(j.jobIndustry) ? j.jobIndustry.map(String) : [],
+    postedAt: j.pubDate ?? undefined,
+  };
+}
+
+async function searchJobicy(options: JobSearchOptions): Promise<RawJob[]> {
+  const tag = options.keywords.slice(0, 2).join(" ").trim().slice(0, 50);
+  const params = new URLSearchParams({ count: "100" });
+  // `tag` only accepts 3-50 characters.
+  if (tag.length >= 3) params.set("tag", tag);
+
+  const res = await fetch(`https://jobicy.com/api/jobs?${params.toString()}`, {
+    headers: { ...UA, Accept: "application/json" },
+    signal: options.signal,
+    next: { revalidate: 3600 },
+  });
+  if (!res.ok) throw new Error(`Jobicy responded ${res.status}`);
+  const data = await res.json();
+  if (data?.success === false) {
+    const message = String(data?.error ?? data?.message ?? "").slice(0, 160);
+    throw new Error(`Jobicy responded ${res.status}${message ? ` ${message}` : ""}`);
+  }
+  const rows: any[] = Array.isArray(data?.jobs) ? data.jobs : [];
+  return rows.map(parseJobicyJob);
+}
+
 const JSEARCH_EMPLOYMENT: Record<string, string> = {
   full_time: "Full-time",
   fulltime: "Full-time",
@@ -174,10 +298,22 @@ export function parseJSearchJob(j: any): RawJob {
  * JSearch publishes two search endpoints. Plans differ in which one they are
  * entitled to, so try v2 and fall back to v1 rather than failing outright.
  */
-const JSEARCH_ENDPOINTS = [
-  "https://jsearch.p.rapidapi.com/search-v2",
-  "https://jsearch.p.rapidapi.com/search",
-];
+/**
+ * RapidAPI retired `/search`: it now answers 404 "Endpoint '/search' does not
+ * exist". `/search-v2` is the only search endpoint, so there is no fallback
+ * URL worth trying. A key that is not subscribed gets 403 "You are not
+ * subscribed to this API", which is indistinguishable from a bad key.
+ */
+const JSEARCH_ENDPOINT = "https://jsearch.p.rapidapi.com/search-v2";
+
+/** v2 has shipped both `{data: [...]}` and `{data: {jobs: [...]}}` shapes. */
+export function jsearchRows(data: any): any[] {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.data?.jobs)) return data.data.jobs;
+  if (Array.isArray(data?.jobs)) return data.jobs;
+  return [];
+}
 
 async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
   const key = options.rapidApiKey;
@@ -185,7 +321,7 @@ async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
   const query = options.keywords.slice(0, 3).join(" ") || "jobs";
   const country = options.jobType === "onsite" ? "gh" : "us";
 
-  const request = async (base: string, datePosted: string) => {
+  const request = async (datePosted: string) => {
     const params = new URLSearchParams({
       query,
       page: "1",
@@ -193,7 +329,7 @@ async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
       country,
       date_posted: datePosted,
     });
-    const res = await fetch(`${base}?${params.toString()}`, {
+    const res = await fetch(`${JSEARCH_ENDPOINT}?${params.toString()}`, {
       headers: {
         "X-RapidAPI-Key": key,
         "X-RapidAPI-Host": "jsearch.p.rapidapi.com",
@@ -203,29 +339,24 @@ async function searchJSearch(options: JobSearchOptions): Promise<RawJob[]> {
       next: { revalidate: 3600 },
     });
     if (!res.ok) {
-      // RapidAPI explains the reason in the body (bad key, wrong plan, wrong
-      // endpoint), so surface it instead of a bare status code.
+      // RapidAPI explains the reason in the body (bad key, wrong plan), so
+      // surface it instead of a bare status code.
       const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim();
       const detail = body ? ` ${truncate(body, 180)}` : "";
-      throw new Error(`JSearch responded ${res.status} on ${base.split("/").pop()}${detail}`);
+      throw new Error(`JSearch responded ${res.status}${detail}`);
     }
-    const data = await res.json();
-    return Array.isArray(data?.data) ? (data.data as any[]) : [];
+    return jsearchRows(await res.json());
   };
 
-  let lastError: unknown = null;
-  for (const base of JSEARCH_ENDPOINTS) {
-    try {
-      // Prefer recent postings; widen to the whole board when the window is empty.
-      let jobs = await request(base, "month");
-      if (jobs.length === 0) jobs = await request(base, "all");
-      return jobs.map(parseJSearchJob);
-    } catch (error) {
-      lastError = error;
-    }
+  try {
+    // Prefer recent postings; widen to the whole board when the window is empty.
+    let rows = await request("month");
+    if (rows.length === 0) rows = await request("all");
+    return rows.map(parseJSearchJob);
+  } catch (error) {
+    if (error instanceof Error) throw error;
+    throw new Error("JSearch request failed");
   }
-
-  throw lastError instanceof Error ? lastError : new Error("JSearch request failed");
 }
 
 /* ------------------------------------------------------------------ */
@@ -595,6 +726,8 @@ export async function searchJobs(options: JobSearchOptions): Promise<RawJob[]> {
   const settled = await Promise.allSettled([
     searchRemotive(options),
     searchRemoteOk(options),
+    searchHimalayas(options),
+    searchJobicy(options),
     searchJSearch(options),
     options.includeSample === false ? Promise.resolve([]) : Promise.resolve(searchSampleBoard(options)),
   ]);
@@ -624,6 +757,8 @@ export async function searchJobsWithDiagnostics(options: JobSearchOptions): Prom
   const settled = await Promise.allSettled([
     searchRemotive(options),
     searchRemoteOk(options),
+    searchHimalayas(options),
+    searchJobicy(options),
     searchJSearch(options),
     options.includeSample === false ? Promise.resolve([]) : Promise.resolve(searchSampleBoard(options)),
   ]);
@@ -631,6 +766,8 @@ export async function searchJobsWithDiagnostics(options: JobSearchOptions): Prom
   const counts: Record<string, number> = {
     remotive: 0,
     remoteok: 0,
+    himalayas: 0,
+    jobicy: 0,
     jsearch: 0,
     "adwuma-board": 0,
   };

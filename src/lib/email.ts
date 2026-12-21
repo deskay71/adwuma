@@ -1,4 +1,5 @@
 import type { RawJob } from "./jobs";
+import type { LlmTarget } from "./llm";
 import { hashString, pick, truncate } from "./utils";
 
 export type Tone = "warm" | "direct" | "bold";
@@ -631,48 +632,65 @@ export async function polishWithLlm(
   draft: ComposeResult,
   profile: ComposeProfile,
   job: RawJob,
-  apiKey: string
+  target: LlmTarget
 ): Promise<ComposeResult> {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
+  const messages = [
+    {
+      role: "system",
+      content:
+        "You rewrite job-application cold emails so they read like a thoughtful human wrote them. " +
+        "Keep the storyline: first the problem the role exists to solve, then a concrete scenario from the candidate's past (or a scenario they can run), then a short close. " +
+        "Keep every concrete fact (names, skills, numbers, links, company specifics). " +
+        "No em dashes and no en dashes: use a comma or a full stop instead. " +
+        "Ban generic filler: passionate, dynamic, results-driven, hard-working, self-starter, detail-oriented, team player, go-getter, leverage, utilize, synergy, world-class, cutting-edge, state-of-the-art, fast-paced, mission-driven, renowned, leading, perfect fit, ideal candidate, proven track record, think outside the box, hit the ground running, move the needle, excited to, thrilled to, I believe, I think, just, really, very, actually. " +
+        "Prefer concrete verbs and real numbers over adjectives. " +
+        "Keep it under 140 words, plain text, no headings, no bullet points, no emoji. " +
+        'Return JSON: {"subject": string, "body": string}.',
     },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0.7,
-      messages: [
-        {
-          role: "system",
-          content:
-            "You rewrite job-application cold emails so they read like a thoughtful human wrote them. " +
-            "Keep the storyline: first the problem the role exists to solve, then a concrete scenario from the candidate's past (or a scenario they can run), then a short close. " +
-            "Keep every concrete fact (names, skills, numbers, links, company specifics). " +
-            "No em dashes and no en dashes: use a comma or a full stop instead. " +
-            "Ban generic filler: passionate, dynamic, results-driven, hard-working, self-starter, detail-oriented, team player, go-getter, leverage, utilize, synergy, world-class, cutting-edge, state-of-the-art, fast-paced, mission-driven, renowned, leading, perfect fit, ideal candidate, proven track record, think outside the box, hit the ground running, move the needle, excited to, thrilled to, I believe, I think, just, really, very, actually. " +
-            "Prefer concrete verbs and real numbers over adjectives. " +
-            "Keep it under 140 words, plain text, no headings, no bullet points, no emoji. " +
-            'Return JSON: {"subject": string, "body": string}.',
-        },
-        {
-          role: "user",
-          content: `Candidate: ${profile.fullName ?? ""} — ${profile.headline ?? ""} — ${profile.location}. ` +
-            `Skills: ${profile.skills.slice(0, 8).join(", ")}. ` +
-            `Experience: ${profile.yearsExperience} years. Portfolio: ${profile.portfolioUrl ?? "none"}\n\n` +
-            `Job: ${job.title} at ${job.company}. Location: ${job.location ?? "unspecified"}. ` +
-            `Description: ${truncate(job.description, 1200)}\n\n` +
-            `Draft subject: ${draft.subject}\nDraft body:\n${draft.body}`,
-        },
-      ],
-      response_format: { type: "json_object" },
-    }),
-  });
+    {
+      role: "user",
+      content: `Candidate: ${profile.fullName ?? ""} — ${profile.headline ?? ""} — ${profile.location}. ` +
+        `Skills: ${profile.skills.slice(0, 8).join(", ")}. ` +
+        `Experience: ${profile.yearsExperience} years. Portfolio: ${profile.portfolioUrl ?? "none"}\n\n` +
+        `Job: ${job.title} at ${job.company}. Location: ${job.location ?? "unspecified"}. ` +
+        `Description: ${truncate(job.description, 1200)}\n\n` +
+        `Draft subject: ${draft.subject}\nDraft body:\n${draft.body}`,
+    },
+  ];
 
-  if (!res.ok) throw new Error(`OpenAI responded ${res.status}`);
-  const data = await res.json();
+  const call = async (withJsonMode: boolean) => {
+    const res = await fetch(`${target.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${target.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: target.model,
+        temperature: 0.7,
+        messages,
+        ...(withJsonMode ? { response_format: { type: "json_object" } } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim();
+      throw new Error(`${target.name} responded ${res.status}${body ? ` ${truncate(body, 160)}` : ""}`);
+    }
+    return res.json();
+  };
+
+  let data: any;
+  try {
+    data = await call(true);
+  } catch (error) {
+    // Some gateways reject response_format on free models. Retry once without
+    // it before giving up.
+    if (!(error instanceof Error) || !/responded 4\d\d/.test(error.message)) throw error;
+    data = await call(false);
+  }
+
   const content = data?.choices?.[0]?.message?.content;
-  if (!content) throw new Error("OpenAI returned an empty response");
+  if (!content) throw new Error(`${target.name} returned an empty response`);
   const parsed = JSON.parse(content) as { subject?: string; body?: string };
   const body = sanitize(parsed.body ?? draft.body);
   return {

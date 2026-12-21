@@ -36,7 +36,10 @@ export interface Settings {
   daily_cap: number;
   auto_apply: boolean;
   rapidapi_key: string | null;
-  openai_key: string | null;
+  /** Which chat-completions provider the optional polish step uses. */
+  llm_provider: "openai" | "groq" | "gemini" | "openrouter";
+  llm_api_key: string | null;
+  llm_model: string | null;
   tone: "warm" | "direct" | "bold";
   updated_at: string;
 }

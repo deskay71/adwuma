@@ -59,6 +59,8 @@ export const STATUS_STYLES: Record<string, string> = {
 export const SOURCE_STYLES: Record<string, string> = {
   remotive: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   remoteok: "bg-indigo-50 text-indigo-700 ring-indigo-200",
+  himalayas: "bg-sky-50 text-sky-700 ring-sky-200",
+  jobicy: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200",
   jsearch: "bg-amber-50 text-amber-800 ring-amber-200",
   "adwuma-board": "bg-lime-50 text-lime-800 ring-lime-200",
   manual: "bg-slate-100 text-slate-700 ring-slate-200",
@@ -67,6 +69,8 @@ export const SOURCE_STYLES: Record<string, string> = {
 export const SOURCE_LABELS: Record<string, string> = {
   remotive: "Remotive",
   remoteok: "RemoteOK",
+  himalayas: "Himalayas",
+  jobicy: "Jobicy",
   jsearch: "JSearch",
   "adwuma-board": "Sample board",
   manual: "Manual",
