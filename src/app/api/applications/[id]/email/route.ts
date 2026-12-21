@@ -1,6 +1,7 @@
 import { json, fail, requireUser, parseJson } from "@/lib/api";
 import { buildComposeProfile } from "@/lib/agent";
 import { composeEmail, polishWithLlm, type Tone } from "@/lib/email";
+import { llmTargetFromSettings } from "@/lib/llm";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -34,14 +35,10 @@ export async function POST(req: Request, { params }: Ctx) {
     attachCv: Boolean(profile.cv_file_path),
   });
 
-  if (body?.useLlm && (settings?.openai_key || process.env.OPENAI_API_KEY)) {
+  const llmTarget = llmTargetFromSettings(settings);
+  if (body?.useLlm && llmTarget) {
     try {
-      composed = await polishWithLlm(
-        composed,
-        composeProfile,
-        application.job,
-        settings?.openai_key ?? process.env.OPENAI_API_KEY!
-      );
+      composed = await polishWithLlm(composed, composeProfile, application.job, llmTarget);
     } catch (e) {
       return json({
         application,

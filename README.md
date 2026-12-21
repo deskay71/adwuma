@@ -13,7 +13,7 @@ Built for Ghana: remote roles worldwide, on-site roles in Accra, Kumasi, Tema an
 | --- | --- |
 | **1. CV in** | Upload a PDF/DOCX or paste the text. Adwuma extracts your name, headline, skills, years of experience, achievements and education. |
 | **2. You say what you want** | Remote, on-site in Ghana, or hybrid — plus the roles and keywords you care about, your portfolio link and location. |
-| **3. Agent searches** | Live job boards (Remotive, RemoteOK, optional JSearch for on-site Ghana) plus a built-in sample board, scored against your CV. |
+| **3. Agent searches** | Live job boards (Remotive, RemoteOK, Himalayas, Jobicy, plus optional JSearch for on-site Ghana) and a built-in sample board, scored against your CV. |
 | **4. Human emails** | Every application is a short story: the problem the role exists to solve, then a scenario from your past that solves it. No templates, no "I hope this email finds you well". |
 | **5. Apply** | Open a pre-filled Gmail compose, or connect a Google app password and let Adwuma send directly with your CV attached. |
 | **6. Track** | Dashboard shows applications, replies, interviews, offers and anything due for a follow-up. |
@@ -131,12 +131,32 @@ Everything below lives on the **Settings** page:
 - **RapidAPI key** — unlocks live JSearch listings, including on-site Ghana roles. The app
   calls `https://jsearch.p.rapidapi.com/search-v2` with `query`, `page`, `num_pages`,
   `country` (`gh` for on-site, `us` for remote) and `date_posted` (`month`, widening to
-  `all` when the recent window comes back empty). If `search-v2` rejects the key, the app
-  falls back to the older `/search` endpoint before giving up, and the thrown error carries
-  the provider's response body. **Test JSearch connection** in Settings calls the saved key
-  server-side and shows the provider's own status and message, which is the fastest way to
-  tell a bad key from an unsubscribed plan (RapidAPI answers 403 for both).
-- **OpenAI key** — optional extra polish for drafts.
+  `all` when the recent window comes back empty). The thrown error carries the provider's
+  response body, and **Test JSearch connection** in Settings shows that body server-side.
+
+  A RapidAPI key alone is not enough: you also have to **subscribe** to the JSearch API.
+  The free BASIC plan is 200 requests a month and needs no card. An unsubscribed key gets
+  `403 {"message":"You are not subscribed to this API."}`, which is byte-identical to the
+  answer for an invalid key. RapidAPI has retired `/search`, so there is no fallback URL.
+- **AI polish** — optional rewrite of a draft for a more natural tone. Pick a provider, paste
+  its key, and use **Test AI polish** to check it. OpenAI has no free tier; **Groq**,
+  **Google Gemini** and **OpenRouter** all have standing free tiers, need no card, and speak
+  the same `/chat/completions` format, so the polish step runs for free.
+
+### Job sources
+
+| Source | Key | Coverage |
+| --- | --- | --- |
+| Remotive | none | Remote, full objects |
+| RemoteOK | none | Remote, newest ~100 |
+| Himalayas | none | Remote, searchable by keyword, country, seniority, employment type and timezone |
+| Jobicy | none | Remote, aggregates 50+ boards, rolling 7-day window |
+| JSearch | RapidAPI (free BASIC plan) | On-site Ghana and most other countries |
+| Sample board | none | 14 curated Ghana roles, always available |
+
+Himalayas requires the `applicationLink` to be used unchanged for Apply and the source to be
+credited; Jobicy asks to be credited and for application buttons to point at the job URL in
+its feed. Both are credited in the UI.
 
 ---
 

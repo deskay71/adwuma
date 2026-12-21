@@ -1,4 +1,5 @@
 import { json, fail, requireUser } from "@/lib/api";
+import { jsearchRows } from "@/lib/jobs";
 
 /**
  * Probes the saved RapidAPI key against JSearch and returns the provider's own
@@ -40,8 +41,7 @@ export async function POST() {
     let jobs: number | null = null;
     if (res.ok) {
       try {
-        const parsed = JSON.parse(text);
-        jobs = Array.isArray(parsed?.data) ? parsed.data.length : null;
+        jobs = jsearchRows(JSON.parse(text)).length;
       } catch {
         jobs = null;
       }

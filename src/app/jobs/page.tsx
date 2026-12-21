@@ -125,7 +125,9 @@ export default function JobsPage() {
     }
   };
 
-  const liveCount = (counts["remotive"] ?? 0) + (counts["remoteok"] ?? 0) + (counts["jsearch"] ?? 0);
+  const liveCount = Object.entries(counts)
+    .filter(([source]) => source !== "adwuma-board")
+    .reduce((total, [, count]) => total + count, 0);
 
   return (
     <AppShell
@@ -180,7 +182,7 @@ export default function JobsPage() {
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
           <span className="font-semibold text-ink">Sources:</span>
-          {["remotive", "remoteok", "jsearch", "adwuma-board"].map((source) => (
+          {["remotive", "remoteok", "himalayas", "jobicy", "jsearch", "adwuma-board"].map((source) => (
             <span key={source} className="inline-flex items-center gap-1.5">
               <span className={cn("h-2 w-2 rounded-full", source === "adwuma-board" ? "bg-lime-500" : "bg-brand-400")} />
               {SOURCE_LABELS[source]}

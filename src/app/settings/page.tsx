@@ -27,6 +27,7 @@ import {
 } from "@/components/ui";
 import type { JobType, SendMethod } from "@/lib/types";
 import { JOB_TYPE_LABELS } from "@/lib/types";
+import { LLM_PROVIDERS, llmProviderById, type LlmProviderId } from "@/lib/llm";
 import { GHANA_CITIES, DAILY_CAP_OPTIONS } from "@/lib/constants";
 
 export default function SettingsPage() {
@@ -42,7 +43,20 @@ export default function SettingsPage() {
     jobs: number | null;
     body: string;
   } | null>(null);
+  const [testingLlm, setTestingLlm] = useState(false);
+  const [llmResult, setLlmResult] = useState<{
+    ok: boolean;
+    status: number;
+    provider: string;
+    model: string;
+    reply: string | null;
+    body: string;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const activeProvider = llmProviderById(settings?.llm_provider);
+  const llmHint = `${activeProvider.note} Get a key at ${activeProvider.signupUrl}.`;
+  const llmProviderLabel = (id: string) => llmProviderById(id).label;
 
   const saveProfile = useCallback(
     async (payload: Record<string, unknown>) => {
@@ -103,6 +117,27 @@ export default function SettingsPage() {
       setError((e as Error).message);
     } finally {
       setTestingRapidApi(false);
+    }
+  };
+
+  const testLlm = async () => {
+    setTestingLlm(true);
+    setLlmResult(null);
+    setError("");
+    try {
+      const data = await api<{
+        ok: boolean;
+        status: number;
+        provider: string;
+        model: string;
+        reply: string | null;
+        body: string;
+      }>("/api/settings/test-llm", { method: "POST" });
+      setLlmResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setTestingLlm(false);
     }
   };
 
@@ -410,7 +445,7 @@ export default function SettingsPage() {
           <div className="mt-5 grid gap-4 lg:grid-cols-2">
             <Field
               label="RapidAPI key (JSearch)"
-              hint="Unlocks live on-site Ghana listings and more countries. Get one at rapidapi.com/jsearch."
+              hint="Unlocks live on-site Ghana listings and more countries. A key is not enough: subscribe to the free BASIC plan at rapidapi.com/jsearch, or every call returns 403."
             >
               <Input
                 type="password"
@@ -424,19 +459,83 @@ export default function SettingsPage() {
               />
             </Field>
             <Field
-              label="OpenAI key (optional polish)"
-              hint="When set, Adwuma can rewrite drafts with GPT-4o mini for an extra-natural tone."
+              label="AI polish provider"
+              hint="Rewrites drafts for a more natural tone. Groq, Gemini and OpenRouter all have free tiers and need no card."
             >
-              <Input
-                type="password"
-                placeholder={settings?.openai_key ? "••••••••••••" : "sk-…"}
-                onBlur={(e) => {
-                  if (e.target.value && e.target.value !== "••••••••••••") {
-                    saveSettings({ openai_key: e.target.value });
-                  }
+              <Select
+                value={settings?.llm_provider ?? "groq"}
+                onChange={(e) => {
+                  saveSettings({ llm_provider: e.target.value as LlmProviderId });
+                  setLlmResult(null);
                 }}
-              />
+              >
+                {LLM_PROVIDERS.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.label}
+                  </option>
+                ))}
+              </Select>
             </Field>
+          </div>
+
+          {/* AI polish key + model, with a live check. */}
+          <div className="mt-5 rounded-lg border border-line bg-paper-soft p-4">
+            <div className="grid gap-4 lg:grid-cols-[1fr_180px_auto] lg:items-end">
+              <Field label="AI polish key" hint={llmHint}>
+                <Input
+                  type="password"
+                  placeholder="Paste the provider API key"
+                  onBlur={(e) => {
+                    if (e.target.value && e.target.value !== "••••••••••••") {
+                      saveSettings({ llm_api_key: e.target.value });
+                      setLlmResult(null);
+                    }
+                  }}
+                />
+              </Field>
+              <Field label="Model" hint="Optional. Blank uses the provider default.">
+                <Input
+                  placeholder={activeProvider.defaultModel}
+                  defaultValue={settings?.llm_model ?? ""}
+                  onBlur={(e) => {
+                    const value = e.target.value.trim();
+                    if (value !== (settings?.llm_model ?? "")) {
+                      saveSettings({ llm_model: value || null });
+                      setLlmResult(null);
+                    }
+                  }}
+                />
+              </Field>
+              <Button variant="outline" onClick={testLlm} disabled={testingLlm}>
+                {testingLlm ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Testing…
+                  </>
+                ) : (
+                  "Test AI polish"
+                )}
+              </Button>
+            </div>
+
+            {llmResult && (
+              <div className="mt-3 space-y-1.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={llmResult.ok ? "green" : "rose"}>
+                    {llmResult.ok ? "Working" : "Failed"}
+                  </Badge>
+                  <span className="font-medium text-ink">
+                    {llmProviderLabel(llmResult.provider)} · {llmResult.model}
+                    {llmResult.status ? ` · HTTP ${llmResult.status}` : ""}
+                  </span>
+                  {llmResult.reply && <span className="text-ink-soft">“{llmResult.reply}”</span>}
+                </div>
+                {llmResult.body && (
+                  <p className="whitespace-pre-wrap break-words rounded border border-line bg-white p-2 font-mono text-[11px] text-ink-soft">
+                    {llmResult.body}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Live check of the stored RapidAPI key. */}
