@@ -131,7 +131,11 @@ Everything below lives on the **Settings** page:
 - **RapidAPI key** — unlocks live JSearch listings, including on-site Ghana roles. The app
   calls `https://jsearch.p.rapidapi.com/search-v2` with `query`, `page`, `num_pages`,
   `country` (`gh` for on-site, `us` for remote) and `date_posted` (`month`, widening to
-  `all` when the recent window comes back empty).
+  `all` when the recent window comes back empty). If `search-v2` rejects the key, the app
+  falls back to the older `/search` endpoint before giving up, and the thrown error carries
+  the provider's response body. **Test JSearch connection** in Settings calls the saved key
+  server-side and shows the provider's own status and message, which is the fastest way to
+  tell a bad key from an unsubscribed plan (RapidAPI answers 403 for both).
 - **OpenAI key** — optional extra polish for drafts.
 
 ---
