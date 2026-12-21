@@ -270,14 +270,16 @@ type TextVariant = Record<Tone, string[]>;
 type PhraseVariant = Record<Tone, ((role: string, company: string, purpose: string) => string)[]>;
 type OneArgVariant = Record<Tone, ((company: string) => string)[]>;
 
-const PROBLEMS: PhraseVariant = {
+/**
+ * Beat one: the problem the role exists to solve. Every sample opens on the
+ * same move, a statement of what the hire is actually there to do.
+ */
+const OPENING: PhraseVariant = {
   warm: [
     (role, company, purpose) =>
       `The ${role} role at ${company} is open because someone needs to ${purpose}.`,
     (role, company, purpose) =>
       `Reading the ${role} brief at ${company}, the problem underneath it is this: someone needs to ${purpose}.`,
-    (role, company, purpose) =>
-      `The ${role} role at ${company} exists because someone has to ${purpose}.`,
   ],
   direct: [
     (role, company, purpose) => `${company} needs a ${role} who can ${purpose}. That is the job.`,
@@ -287,86 +289,81 @@ const PROBLEMS: PhraseVariant = {
   bold: [
     (role, company, purpose) =>
       `The ${role} role at ${company} is a problem to solve, not a seat to fill: someone needs to ${purpose}.`,
-    (role, company, purpose) => `Somebody at ${company} has to ${purpose}. I want that somebody to be me.`,
+    (role, company, purpose) => `Somebody at ${company} has to ${purpose}. I am built for that.`,
   ],
 };
 
-const PAST_LEAD: TextVariant = {
-  warm: ["I have been in that seat.", "I have run this play before.", "That is familiar ground."],
-  direct: ["I have done this before.", "This is not new to me."],
-  bold: ["I have already solved this.", "I have done this, and I can do it again."],
-};
-
-const CAPABILITY_LEAD: TextVariant = {
-  warm: ["I have not done exactly that, and I would not pretend otherwise."],
-  direct: ["I have not done exactly that."],
-  bold: ["I have not done exactly that. I am still the person for it."],
-};
-
-const PAYOFF: OneArgVariant = {
+/** Beat two: why that problem is hard, in one line. */
+const TENSION: TextVariant = {
   warm: [
-    (company) => `That is the scenario I would bring to ${company}.`,
-    (company) => `I would bring the same approach to ${company}.`,
+    `The gap between a brief like that and the result is usually execution, not intent.`,
+    `That is the work, and it is where most teams quietly lose ground.`,
   ],
   direct: [
-    (company) => `That is the scenario I would bring to ${company}.`,
-    (company) => `The same approach would work at ${company}.`,
+    `The gap between the brief and the result is usually execution.`,
+    `That is where most teams lose ground.`,
   ],
   bold: [
-    (company) => `That is what I would do at ${company}.`,
-    (company) => `Imagine that running at ${company}.`,
+    `Intent is cheap. Execution is the whole game.`,
+    `That is the part that decides whether this hire pays off.`,
   ],
 };
 
-/** Used when the scenario is a real past result. */
-const TRANSFER: OneArgVariant = {
+/** Beat three: a question aimed at the recipient, not a pitch. */
+const QUESTION: OneArgVariant = {
   warm: [
-    (company) => `That is the shape of the problem at ${company}, and it is the work I want to do next.`,
-    (company) => `If that is the problem you are trying to solve, I would like to be the person who solves it.`,
+    (company) => `How do you see that playing out at ${company} this year?`,
+    (company) => `What does that look like on your team right now?`,
   ],
   direct: [
-    (company) => `That is the problem you have. I have solved it before.`,
-    (company) => `If the problem at ${company} looks like that, I am your person.`,
+    (company) => `Is that the problem you are trying to solve at ${company}?`,
+    (company) => `How are you handling that at ${company} today?`,
   ],
   bold: [
-    (company) => `That is the problem at ${company}. I have solved it once already.`,
-    () => `I know this problem. I have lived it.`,
+    (company) => `Is that the problem ${company} is hiring to solve?`,
+    (company) => `Where is that breaking down at ${company} right now?`,
   ],
 };
 
-/** Used when the scenario is a capability the candidate has not shipped yet. */
-const TRANSFER_CAPABILITY: OneArgVariant = {
+/** The bridge line, kept verbatim from the samples. */
+const BRIDGE = "This is where I come in.";
+
+const CTA: OneArgVariant = {
   warm: [
-    (company) => `That is the shape of the problem at ${company}, and it is the work I want to do next.`,
-    (company) => `If that is the problem you are trying to solve, I would like a shot at it.`,
+    (company) => `Would you be open to a quick chat about how I can support ${company}?`,
+    (company) => `Would you be free for a short call this week to talk about ${company} and where I could fit?`,
   ],
   direct: [
-    (company) => `That is the problem you have. Here is how I would start on it.`,
-    (company) => `If the problem at ${company} looks like that, I would like a shot at it.`,
+    (company) => `Would you be open to a short conversation about how I can support ${company}?`,
+    (company) => `If this sounds like the person you want, I am free most afternoons for a call.`,
   ],
   bold: [
-    (company) => `That is the problem at ${company}. I have not solved it yet, but I know how I would start.`,
-    () => `I know how this problem starts, and I know how it ends.`,
+    (company) => `Give me 20 minutes and you will know if I am the one for ${company}.`,
+    (company) => `Would you be open to a quick chat about the ${company} team and the problem you are hiring to solve?`,
   ],
 };
 
-const CTA: TextVariant = {
-  warm: [
-    `If that sounds like the person you want, I am free most afternoons for a short call.`,
-    `Happy to send a one-page summary of the work if that is easier than a call.`,
-  ],
-  direct: [
-    `If this is a fit, let's talk this week. If not, a one-line reply still helps.`,
-    `I can send a one-page summary of the work today if that helps you decide.`,
-  ],
-  bold: [
-    `Give me 20 minutes and you will know if I am the one.`,
-    `If you want someone who ships rather than someone who interviews well, I am that person.`,
-  ],
+/** Follow-ups close on the same persistence note the samples use. */
+const PERSIST: TextVariant = {
+  warm: [`If the timing is not right, a one-line reply still helps.`],
+  direct: [`If the timing is wrong, a one-line reply still helps.`],
+  bold: [`I hope you can appreciate the persistence. If I do not hear back, I cannot promise I will not try again.`],
 };
 
-function problemFrame(
+/**
+ * Thin postings have no sentence that says what the hire is there to do, only a
+ * requirement list. The follow-on line is different in that case, because "the
+ * gap between brief and result" would not follow from "3+ years with Node.js".
+ */
+const TENSION_FALLBACK: TextVariant = {
+  warm: [`The gap between a brief like that and the result is usually execution, not intent.`],
+  direct: [`The gap between the brief and the result is usually execution.`],
+  bold: [`That is the part that decides whether this hire pays off.`],
+};
+
+function openingParagraph(
   job: RawJob,
+  purpose: string | null,
   requirement: string | null,
   tone: Tone,
   seed: number
@@ -374,67 +371,71 @@ function problemFrame(
   const role = job.title;
   const company = job.company;
 
-  const purpose = purposePhrase(job);
-  if (purpose && isVerbPhrase(purpose)) {
-    const variant = pick(PROBLEMS[tone], seed);
-    return variant(role, company, purpose);
-  }
-
+  const runnable = purpose && isVerbPhrase(purpose) ? purpose : null;
   const clean = requirement ? cleanRequirement(requirement) : "";
-  if (clean.length > 6 && isVerbPhrase(clean)) {
-    const variant = pick(PROBLEMS[tone], seed);
-    return variant(role, company, clean);
+  const verbRequirement = clean.length > 6 && isVerbPhrase(clean) ? clean : null;
+
+  let problem: string;
+  let tension: string;
+  if (runnable ?? verbRequirement) {
+    problem = pick(OPENING[tone], seed)(role, company, runnable ?? verbRequirement!);
+    tension = pick(TENSION[tone], seed);
+  } else if (clean.length > 6) {
+    problem = `The ${role} brief at ${company} is specific: ${clean}.`;
+    tension = pick(TENSION_FALLBACK[tone], seed);
+  } else {
+    problem = `I read the ${role} brief at ${company} twice, and it points at a problem I do my best work on.`;
+    tension = pick(TENSION_FALLBACK[tone], seed);
   }
 
-  if (clean.length > 6) {
-    return `The ${role} role at ${company} is open, and the brief is specific: ${clean}.`;
-  }
-  return `I read the ${role} brief at ${company} twice. The problem it points at is the kind I do my best work on.`;
+  return `${problem} ${tension} ${pick(QUESTION[tone], seed)(company)}`;
 }
 
-function scenarioArc(
+/** "I am a …" — who the candidate is, what they focus on, and what that buys. */
+function positioningLine(profile: ComposeProfile, job: RawJob): string {
+  const skills = profile.skills.slice(0, 3);
+  const years = `I have spent ${yearsLine(profile.yearsExperience)} doing this kind of work`;
+  const benefit = `I work as an embedded part of the team, so ${job.company} gets the result without adding headcount.`;
+
+  // The job title is never a headline. Without one, lead with the skills.
+  if (profile.headline) {
+    const focus = skills.length ? `My focus spans ${list(skills)}.` : "";
+    return sanitize(`I am a ${profile.headline}. ${focus} ${years}, and ${benefit}`).trim();
+  }
+  if (skills.length) {
+    return sanitize(`I work across ${list(skills)}. ${years}, and ${benefit}`).trim();
+  }
+  const lead = years.charAt(0).toUpperCase() + years.slice(1);
+  return sanitize(`${lead}, and ${benefit}`).trim();
+}
+
+/** "I've built …" — the proof, then the coverage, then the portfolio. */
+function proofLine(
   profile: ComposeProfile,
   job: RawJob,
   requirement: string | null,
-  matchedSkills: string[],
-  tone: Tone,
-  seed: number
+  matchedSkills: string[]
 ): string {
-  const company = job.company;
   const ranked = rankAchievements(profile, job, requirement, matchedSkills);
   const top = ranked[0]?.text ?? null;
-  const relevant = ranked[0]?.score ?? 0;
+  const second = ranked[1]?.text ?? null;
 
-  if (top && relevant > 0) {
-    const lead = pick(PAST_LEAD[tone], seed);
-    const payoff = pick(PAYOFF[tone], seed);
-    return `${lead} At my last job I ${top}. ${payoff(company)}`;
-  }
+  const evidence = top
+    ? second && second !== top
+      ? `At my last job I ${top}. I also ${asAction(second)}.`
+      : `At my last job I ${top}.`
+    : `I have not done exactly that, and I would not pretend otherwise. I have spent ${yearsLine(
+        profile.yearsExperience
+      )} doing work I can point at.`;
 
-  const capabilityLead = pick(CAPABILITY_LEAD[tone], seed);
+  const coverage = matchedSkills.length
+    ? matchedSkills
+    : profile.skills.slice(0, 3);
+  const covers = coverage.length ? `My experience covers ${list(coverage)}.` : "";
 
-  const clean = requirement ? cleanRequirement(requirement) : "";
-  const purpose = purposePhrase(job);
-  const runnable = purpose && isVerbPhrase(purpose) ? purpose : isVerbPhrase(clean) ? clean : null;
+  const portfolio = profile.portfolioUrl ? `My portfolio at ${profile.portfolioUrl} shows the work.` : "";
 
-  if (top) {
-    const scenario = runnable
-      ? `Here is the scenario I would run: I would ${runnable}.`
-      : `Here is the scenario I would run, and I would rather walk you through it than claim it in writing.`;
-    return `${capabilityLead} At my last job I ${top}. The method carries over. ${scenario}`;
-  }
-
-  const skills = profile.skills.slice(0, 3);
-  if (runnable) {
-    const evidence = skills.length
-      ? `I have spent ${yearsLine(profile.yearsExperience)} working with ${list(skills)}.`
-      : `I have spent ${yearsLine(profile.yearsExperience)} doing work I can point at.`;
-    return `${capabilityLead} Here is the scenario I would run: I would ${runnable}. ${evidence}`;
-  }
-
-  return `${capabilityLead} I have spent ${yearsLine(
-    profile.yearsExperience
-  )} doing work I can point at, and I would rather show you one project than describe ten.`;
+  return [evidence, covers, portfolio].filter(Boolean).join(" ");
 }
 
 function differentiator(profile: ComposeProfile, job: RawJob): string {
@@ -444,33 +445,27 @@ function differentiator(profile: ComposeProfile, job: RawJob): string {
   return `I am based in ${profile.location} and can work on-site without relocating.`;
 }
 
-function callToAction(tone: Tone, seed: number): string {
-  return pick(CTA[tone], seed);
+function signoff(profile: ComposeProfile): string {
+  return `Warm regards,\n${profile.fullName ?? "Adwuma"}`;
 }
 
-function transferLine(tone: Tone, job: RawJob, seed: number, solved: boolean): string {
-  const table = solved ? TRANSFER : TRANSFER_CAPABILITY;
-  return pick(table[tone], seed)(job.company);
-}
-
-function signoff(profile: ComposeProfile, seed: number): string {
-  const name = profile.fullName ?? "Adwuma";
-  const options = ["Best,", "Cheers,", "Thanks,", "Talk soon,"];
-  return `${pick(options, seed)}\n${name}`;
-}
-
-function subject(job: RawJob, seed: number): string {
+/**
+ * The samples all carry a concept for a subject rather than a job title. Ours
+ * keeps the shape but names the role and company, so the recipient is never
+ * guessing what the mail is.
+ */
+function subjectLine(job: RawJob, seed: number): string {
   const role = job.title;
   const company = job.company;
-  const variants = [
-    `${role} at ${company}: the problem I would walk into`,
-    `${role} at ${company}, and a scenario from my last role`,
-    `What I would do in the first month as your ${role}`,
-    `The ${role} role at ${company}`,
-    `${role} at ${company}`,
-  ];
-  const chosen = pick(variants, seed);
-  return chosen.charAt(0).toUpperCase() + chosen.slice(1);
+  return pick(
+    [
+      `The execution gap in the ${role} role at ${company}`,
+      `Where the ${role} role at ${company} usually stalls`,
+      `What the ${role} role at ${company} is hiring for`,
+      `The ${role} brief at ${company}, and the problem underneath it`,
+    ],
+    seed
+  );
 }
 
 export function composeEmail(
@@ -499,77 +494,76 @@ export function composeEmail(
   const requirement = matchedReqs[0] ?? extractRequirements(job.description)[0] ?? null;
   const ranked = rankAchievements(profile, job, requirement, matchedSkills);
   const purpose = purposePhrase(job);
+  const solved = (ranked[0]?.score ?? 0) > 0;
 
   const hooks: string[] = [];
   if (purpose) hooks.push("opened with the problem the role exists to solve");
-  if ((ranked[0]?.score ?? 0) > 0) hooks.push("told a past scenario that matches the problem");
+  if (solved) hooks.push("proved it with a past result, not a claim");
   else hooks.push("named a scenario they can run, without overclaiming");
   if (matchedReqs.length) hooks.push("answered a stated requirement directly");
 
-  if (kind === "followup") {
-    const name = recipientGreeting(job);
-    const role = job.title;
-    const days = 5;
-    const top = ranked[0]?.text ?? null;
-    const recall = top
-      ? `The short version: at my last job I ${top}.`
-      : `The short version: I have spent ${yearsLine(
-          profile.yearsExperience
-        )} doing work I can point at, and I would rather show you one project than describe ten.`;
+  const greetingName = recipientGreeting(job);
+  const opening = openingParagraph(job, purpose, requirement, tone, seed);
+  const positioning = positioningLine(profile, job);
+  const proof = proofLine(profile, job, requirement, matchedSkills);
+  const subject = subjectLine(job, seed);
+  const attachLine = options.attachCv ? "My CV is attached." : null;
 
-    const body = sanitize(
-      [
-        `Hi ${name},`,
-        "",
-        `Following up on the note I sent ${days} days ago about the ${role} role at ${job.company}.`,
-        "",
-        recall,
-        "",
-        `If the timing is not right, a one-line reply still helps. I am tracking a few other roles and I would rather know either way.`,
-        "",
-        signoff(profile, seed),
-      ].join("\n")
-    );
+  if (kind === "followup") {
+    const role = job.title;
+    const cta = pick(CTA[tone], seed)(job.company);
+    const parts = [
+      `Hi ${greetingName},`,
+      "",
+      `I wanted to follow up on the note I sent 5 days ago about the ${role} role at ${job.company}.`,
+      "",
+      opening,
+      "",
+      BRIDGE,
+      "",
+      positioning,
+      "",
+      proof,
+      "",
+      `${cta} ${pick(PERSIST[tone], seed)}`,
+    ];
+    if (attachLine) parts.push("", attachLine);
+    parts.push("", signoff(profile));
+
+    const body = sanitize(parts.join("\n"));
     return {
-      subject: `Re: ${subject(job, seed)}`,
+      subject: `Following Up: ${subject}`,
       body,
       wordCount: body.split(/\s+/).filter(Boolean).length,
       hooks,
     };
   }
 
-  const greetingName = recipientGreeting(job);
-  const problem = problemFrame(job, requirement, tone, seed);
-  const scenario = scenarioArc(profile, job, requirement, matchedSkills, tone, seed);
-  const transfer = transferLine(tone, job, seed, (ranked[0]?.score ?? 0) > 0);
-  const cta = callToAction(tone, seed);
-  const location = differentiator(profile, job);
-  const attachLine = options.attachCv ? "My CV is attached." : null;
-  const ps =
-    profile.portfolioUrl && seed % 2 === 0
-      ? `P.S. ${profile.portfolioUrl} has the two projects I am proudest of.`
-      : null;
+  const cta = pick(CTA[tone], seed)(job.company);
+  // The samples carry no location line. Ours keeps it for on-site roles, where
+  // being in Accra is the answer to a question the employer was about to ask.
+  const location = job.remote ? null : differentiator(profile, job);
 
   const parts = [
     `Hi ${greetingName},`,
     "",
-    problem,
+    opening,
     "",
-    scenario,
+    BRIDGE,
     "",
-    transfer,
+    positioning,
+    "",
+    proof,
     "",
     cta,
-    "",
-    location,
   ];
+  if (location) parts.push("", location);
   if (attachLine) parts.push("", attachLine);
-  if (ps) parts.push("", ps);
-  parts.push("", signoff(profile, seed));
+  parts.push("", signoff(profile));
 
   const body = sanitize(parts.join("\n"));
   return {
-    subject: subject(job, seed),
+    subject,
     body,
     wordCount: body.split(/\s+/).filter(Boolean).length,
     hooks,
@@ -639,12 +633,12 @@ export async function polishWithLlm(
       role: "system",
       content:
         "You rewrite job-application cold emails so they read like a thoughtful human wrote them. " +
-        "Keep the storyline: first the problem the role exists to solve, then a concrete scenario from the candidate's past (or a scenario they can run), then a short close. " +
+        "Keep this exact shape: a greeting, an opening that states the problem the role exists to solve and ends with a question aimed at the recipient, the line \"This is where I come in.\", a short positioning paragraph, a proof paragraph naming real results, and one closing question. " +
         "Keep every concrete fact (names, skills, numbers, links, company specifics). " +
         "No em dashes and no en dashes: use a comma or a full stop instead. " +
         "Ban generic filler: passionate, dynamic, results-driven, hard-working, self-starter, detail-oriented, team player, go-getter, leverage, utilize, synergy, world-class, cutting-edge, state-of-the-art, fast-paced, mission-driven, renowned, leading, perfect fit, ideal candidate, proven track record, think outside the box, hit the ground running, move the needle, excited to, thrilled to, I believe, I think, just, really, very, actually. " +
         "Prefer concrete verbs and real numbers over adjectives. " +
-        "Keep it under 140 words, plain text, no headings, no bullet points, no emoji. " +
+        "Keep it under 240 words, plain text, no headings, no bullet points, no emoji. " +
         'Return JSON: {"subject": string, "body": string}.',
     },
     {

@@ -162,17 +162,46 @@ its feed. Both are credited in the UI.
 
 ## How the emails read
 
-Every application follows one shape: **problem, scenario, offer**.
+Every application follows the shape of the cold-email samples the format was taken from:
+**observation, bridge, positioning, proof, ask**.
 
-1. **The problem** — taken from the company's own posting, not a template. The composer
-   finds the sentence that says what the hire is there to do and turns it into the
-   obstacle: *"someone needs to own the merchant dashboard used by 400,000+ businesses."*
-2. **The scenario** — the CV achievement that overlaps that problem the most, told as a
-   past scene: *"At my last job I led the rebuild of the merchant dashboard used by
-   120,000 businesses, cutting load time by 43%."* When nothing in the CV matches, the
-   composer says so and offers a capability scenario instead of overclaiming.
-3. **The offer** — one bridge sentence that lands the story on the company, then a short
-   call to action.
+```
+Subject:  The execution gap in the {role} role at {company}
+
+Hi {Name},
+
+{The problem the role exists to solve, in the company's own words. One line on why
+it is hard. One question aimed at the recipient.}
+
+This is where I come in.
+
+I am a {headline}. My focus spans {skills}. I have spent {N} years doing this kind
+of work, and I work as an embedded part of the team, so {company} gets the result
+without adding headcount.
+
+At my last job I {achievement with real numbers}. I also {second achievement}.
+My experience covers {matched skills}. My portfolio at {url} shows the work.
+
+Would you be open to a quick chat about how I can support {company}?
+
+Warm regards,
+{Name}
+```
+
+Notes on the shape:
+
+- **The opening is a question, not a pitch.** It states what the hire is there to do,
+  taken from the posting: *"someone needs to own the merchant dashboard used by
+  400,000+ businesses."* It then asks how that is playing out on the recipient's team.
+- **The proof is specific.** The two CV achievements that overlap the role the most are
+  ranked by keyword match and quoted with their numbers. When nothing matches, the
+  composer says so instead of overclaiming.
+- **The subject is a concept**, in the style of the samples, but it names the role and
+  company so the recipient is never guessing what the mail is.
+- **On-site roles carry one extra line** saying you are in Accra and need no relocation.
+  Remote mail stays as short as the samples.
+- Follow-ups keep the same shape, open with *"I wanted to follow up on the note I sent
+  5 days ago"*, and close on a persistence note.
 
 Two rules are enforced in code and checked by `npm run voice` across 120 generated
 emails:
@@ -184,8 +213,6 @@ emails:
   track record, move the needle, excited to, I believe, I think, just, really, very,
   actually, opportunity* and more, with concrete replacements where one exists
   (*leverage* becomes *use*, *move the needle* becomes *change the numbers*).
-
-Follow-ups do not re-tell the story. They recall it in one line and ask.
 
 ## How the agent works
 
