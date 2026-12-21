@@ -15,7 +15,16 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const redirect = () => NextResponse.redirect(safeRedirect(origin, next));
 
-  // 1) Authorization-code exchange (the standard Supabase redirect flow).
+  // OAuth hand-off from Supabase, which can also arrive as an error.
+  const oauthError = searchParams.get("error");
+  if (oauthError) {
+    const description = searchParams.get("error_description");
+    const suffix = description ? `?error=oauth&detail=${encodeURIComponent(description)}` : "?error=oauth";
+    return NextResponse.redirect(`${origin}/login${suffix}`);
+  }
+
+  // 1) Authorization-code exchange. Used by OAuth providers and by the PKCE
+  //    flow Supabase starts for magic links.
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return redirect();
