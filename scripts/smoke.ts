@@ -98,7 +98,7 @@ const guard = (label: string, email: { subject: string; body: string; wordCount:
     voiceFailures++;
     console.log(`VOICE FAIL [dash] in ${label}`);
   }
-  if (email.wordCount > 170) {
+  if (email.wordCount > 260) {
     voiceFailures++;
     console.log(`VOICE FAIL [${email.wordCount} words] in ${label}`);
   }

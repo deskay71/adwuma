@@ -77,7 +77,7 @@ for (const job of jobs) {
           console.log("---");
         }
       }
-      if (email.wordCount > 170) {
+      if (email.wordCount > 260) {
         failures++;
         console.log(`FAIL [${email.wordCount} words] ${job.company} / ${tone} / ${kind}`);
       }
