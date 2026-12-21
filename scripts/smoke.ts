@@ -76,17 +76,51 @@ const profile = {
   achievements: analysis.achievements,
 };
 
+const BANNED_VOICE = [
+  "\u2014", "\u2013", "---",
+  "passionate", "hard-working", "hardworking", "self-starter", "results-driven",
+  "dynamic", "leverage", "utilize", "utilise", "synergy", "world-class",
+  "cutting-edge", "state-of-the-art", "fast-paced", "mission-driven", "renowned",
+  "perfect fit", "ideal candidate", "proven track record", "move the needle",
+  "excited to", "thrilled to", "i believe", "i think", "opportunity",
+];
+
+let voiceFailures = 0;
+const guard = (label: string, email: { subject: string; body: string; wordCount: number }) => {
+  const haystack = `${email.subject}\n${email.body}`.toLowerCase();
+  for (const word of BANNED_VOICE) {
+    if (haystack.includes(word)) {
+      voiceFailures++;
+      console.log(`VOICE FAIL [${word}] in ${label}`);
+    }
+  }
+  if (/[\u2014\u2013]/.test(email.body)) {
+    voiceFailures++;
+    console.log(`VOICE FAIL [dash] in ${label}`);
+  }
+  if (email.wordCount > 170) {
+    voiceFailures++;
+    console.log(`VOICE FAIL [${email.wordCount} words] in ${label}`);
+  }
+};
+
 for (const tone of ["warm", "direct", "bold"] as const) {
   console.log(`\n=== EMAIL (${tone}) ===`);
   const email = composeEmail(profile, job, { tone });
+  guard(`${tone} application`, email);
   console.log("SUBJECT:", email.subject);
   console.log(email.body);
   console.log(`[${email.wordCount} words]`);
 }
 
+const followUp = composeEmail(profile, job, { tone: "warm", kind: "followup" });
+guard("follow-up", followUp);
 console.log("\n=== FOLLOW-UP ===");
-console.log(composeEmail(profile, job, { tone: "warm", kind: "followup" }).body);
+console.log(followUp.body);
 
 console.log("\n=== SAMPLE BOARD (keyword: nursing) ===");
 const board = searchSampleBoard({ keywords: ["nursing"], jobType: "onsite", limit: 4 });
 console.log(board.map((j) => `${j.title} @ ${j.company} (${j.remote ? "remote" : "onsite"})`));
+
+console.log(`\nVoice failures: ${voiceFailures}`);
+if (voiceFailures > 0) process.exit(1);
