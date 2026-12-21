@@ -128,7 +128,10 @@ Everything below lives on the **Settings** page:
 - **Daily cap** — how many new applications the agent may create per day (default 10).
 - **Send automatically** — requires direct sending; otherwise Adwuma drafts and you approve.
 - **Tone** — warm, direct or bold.
-- **RapidAPI key** — unlocks live JSearch listings, including on-site Ghana roles.
+- **RapidAPI key** — unlocks live JSearch listings, including on-site Ghana roles. The app
+  calls `https://jsearch.p.rapidapi.com/search-v2` with `query`, `page`, `num_pages`,
+  `country` (`gh` for on-site, `us` for remote) and `date_posted` (`month`, widening to
+  `all` when the recent window comes back empty).
 - **OpenAI key** — optional extra polish for drafts.
 
 ---
